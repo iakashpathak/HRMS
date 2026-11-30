@@ -20,7 +20,7 @@ export function validateRegister(v) {
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [values, setValues] = useState({ name: "", email: "", password: "", confirm: "" });
+  const [values, setValues] = useState({ name: "", email: "", password: "", confirm: "", role: "user" });
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -36,7 +36,7 @@ export default function Register() {
 
     setSubmitting(true);
     try {
-      await register({ name: values.name.trim(), email: values.email.trim(), password: values.password });
+      await register({ name: values.name.trim(), email: values.email.trim(), password: values.password, role: values.role });
       navigate("/dashboard", { replace: true });
     } catch (err) {
       setErrors(getFieldErrors(err));
@@ -62,6 +62,12 @@ export default function Register() {
         <ErrorMessage message={serverError} />
         <FormField label="Full name" autoComplete="name" value={values.name} onChange={set("name")} error={errors.name} />
         <FormField label="Email" type="email" autoComplete="email" value={values.email} onChange={set("email")} error={errors.email} />
+        <FormField label="Account role" hint="Select Admin to manage employees, projects, and tasks, or Employee to work on assigned tasks.">
+          <select className="input" value={values.role} onChange={set("role")} aria-label="Account role">
+            <option value="user">Employee (User)</option>
+            <option value="admin">Admin</option>
+          </select>
+        </FormField>
         <FormField label="Password" type="password" autoComplete="new-password" value={values.password} onChange={set("password")} error={errors.password} hint="At least 8 characters, with a letter and a number." />
         <FormField label="Confirm password" type="password" autoComplete="new-password" value={values.confirm} onChange={set("confirm")} error={errors.confirm} />
         <button type="submit" className="btn btn-primary w-full py-2.5" disabled={submitting}>

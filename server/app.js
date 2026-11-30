@@ -12,6 +12,12 @@ import dashboardRoutes from "./routes/dashboardRoutes.js";
 import projectRoutes from "./routes/projectRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
+// HRMS routes
+import attendanceRoutes from "./routes/attendanceRoutes.js";
+import departmentRoutes from "./routes/departmentRoutes.js";
+import employeeRoutes from "./routes/employeeRoutes.js";
+import hrmRoutes from "./routes/hrmRoutes.js";
+import leaveRoutes from "./routes/leaveRoutes.js";
 
 // The Express app is exported WITHOUT calling listen():
 //  - server/dev.js   -> app.listen() for local development
@@ -62,6 +68,12 @@ app.use("/api/projects", projectRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/admin", adminRoutes);
+// HRMS routes
+app.use("/api/employees", employeeRoutes);
+app.use("/api/departments", departmentRoutes);
+app.use("/api/attendance", attendanceRoutes);
+app.use("/api/leaves", leaveRoutes);
+app.use("/api/hrm", hrmRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

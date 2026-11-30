@@ -6,6 +6,10 @@ export const TASK_PRIORITIES = ["Low", "Medium", "High"];
 const taskSchema = new mongoose.Schema(
   {
     owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    // HRMS: tasks can be assigned to a specific employee/user (may differ from owner/creator)
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
+    // HRMS: department association (optional)
+    department: { type: mongoose.Schema.Types.ObjectId, ref: "Department", default: null },
     project: { type: mongoose.Schema.Types.ObjectId, ref: "Project", required: true, index: true },
     title: { type: String, required: [true, "Task title is required"], trim: true, maxlength: 120 },
     description: { type: String, trim: true, maxlength: 1000, default: "" },

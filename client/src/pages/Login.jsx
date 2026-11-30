@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import ErrorMessage from "../components/ErrorMessage";
 import FormField from "../components/FormField";
 import useAuth from "../hooks/useAuth";
@@ -41,16 +41,9 @@ export default function Login() {
   return (
     <AuthLayout
       title="Welcome back"
-      subtitle="Log in to see your projects and tasks."
+      subtitle="Log in with the credentials provided by your Admin."
       mobileBrandHeader
-      footer={
-        <>
-          New to Plannix?{" "}
-          <Link to="/register" className="font-semibold text-brand-600 hover:underline">
-            Create an account
-          </Link>
-        </>
-      }
+      footer={<span className="text-ink-500">Accounts are created and managed by your organization&apos;s Admin.</span>}
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <ErrorMessage message={serverError} />

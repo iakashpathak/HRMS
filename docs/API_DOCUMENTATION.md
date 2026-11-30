@@ -1,4 +1,4 @@
-# Plannix API Documentation
+# WorkForce HRMS API Documentation
 
 Base URL: `http://localhost:5000/api` (local) · `https://<your-app>.vercel.app/api` (production).
 Format: JSON. Authentication: HTTP-only cookie `token` (set by login/register), or `Authorization: Bearer <jwt>` (handy in Postman).
@@ -22,6 +22,20 @@ Format: JSON. Authentication: HTTP-only cookie `token` (set by login/register), 
 | GET/PUT/DELETE | `/projects/:id` | ✅ | Read / update / delete (cascades tasks) |
 | GET/POST | `/tasks` | ✅ | List (filter/search/sort/page) / create |
 | GET/PUT/DELETE | `/tasks/:id` | ✅ | Read / update / delete |
+| GET/POST | `/employees` | ✅ / admin | Scoped directory / create employee + linked account |
+| GET/PUT/DELETE | `/employees/:id` | ✅ / admin | Scoped profile / update / deactivate employee account |
+| GET | `/employees/me` | ✅ | Current employee profile |
+| GET/POST | `/departments` | admin/manager / admin | List / create department |
+| GET/PUT/DELETE | `/departments/:id` | admin/manager / admin | Read / update / delete |
+| GET/POST | `/attendance` | admin/manager / admin | Team attendance overview / manual mark |
+| POST | `/attendance/checkin`, `/attendance/checkout` | ✅ | Employee self check-in/out |
+| GET | `/attendance/today`, `/attendance/my` | ✅ | Own attendance / history |
+| GET/POST | `/leaves` | admin/manager / employee | Team leave list / apply |
+| GET | `/leaves/my`, `/leaves/balance/my` | ✅ | Own history / annual balance |
+| PATCH | `/leaves/:id/review` | admin/manager | Approve or reject an accessible team request |
+| GET | `/hrm/dashboard` | admin/manager | Workforce dashboard, attendance and task metrics |
+| GET | `/hrm/reports/{employees,attendance,leaves,tasks}` | admin/manager | Role-scoped report data for CSV export |
+| GET/POST | `/hrm/performance/:employeeId[/feedback]` | scoped / admin-manager | Monthly performance and manager feedback |
 | GET | `/admin/users` | ✅ admin | All users (no hashes) |
 | GET | `/admin/stats` | ✅ admin | System totals |
 
@@ -74,7 +88,7 @@ Fields: `name` (1–100, required), `description` (≤500), `status` ∈ `Active
 ### DELETE `/projects/:id` → **200** `{ "data": { "message": "Project deleted", "deletedTasks": 2 } }`
 
 ## Tasks
-Fields: `title` (1–120, required), `description` (≤1000), `project` (ObjectId of **your** project, required), `priority` ∈ `Low | Medium | High` (default Medium), `status` ∈ `Pending | In Progress | Completed` (default Pending), `dueDate` (`YYYY-MM-DD`/ISO, `null` or `""` clears it). `completedAt` is set automatically.
+Fields: `title` (1–120, required), `description` (≤1000), `project` (ObjectId of a project you own; admin can use any existing project), optional `assignedTo` (active employee's linked User id, admin/manager only), optional `department`, `priority` ∈ `Low | Medium | High` (default Medium), `status` ∈ `Pending | In Progress | Completed` (default Pending), `dueDate` (`YYYY-MM-DD`/ISO, `null` or `""` clears it). `completedAt` is set automatically.
 
 ### GET `/tasks`
 | Query | Meaning |
@@ -93,10 +107,35 @@ Fields: `title` (1–120, required), `description` (≤1000), `project` (ObjectI
 { "title": "Write report", "project": "665f1c2e8f1b2a0012ab34cd", "priority": "High", "status": "Pending", "dueDate": "2030-12-31" }
 ```
 → **201** `{ "data": { "task" } }` · **400** invalid / project not found (including someone else's project).
-### GET / PUT / DELETE `/tasks/:id` — **404** if missing or not yours. PUT takes any subset (≥1 field); moving a task into a project you don't own → **400**.
+### GET / PUT / DELETE `/tasks/:id`
+Missing or out-of-scope tasks return **404**. Managers can access their tasks and tasks assigned within departments they manage; employees can view their own and assigned tasks. Employees may change the status of an assigned task but cannot edit or delete it. Admins/managers can assign tasks to active employees within their scope.
+
+## HRMS
+
+Employee list access is role-scoped: admins see all employees, managers see their own profile and employees in departments they manage, and employees see only themselves. Detail, attendance, leave, reports, and performance APIs enforce equivalent backend access rules.
+
+### Employees and departments
+- `GET /employees?q=&status=&department=&page=&limit=` returns a filtered, paginated list.
+- `POST /employees` is admin-only. Required: `name`, `email`; when creating a new login, the admin may provide a password or leave it blank for a cryptographically generated temporary password. The new employee ID and temporary password are returned once in the admin-only response. Existing users are linked by email; their passwords are not changed.
+- `GET /employees/me` returns the current user's linked employee profile.
+- `PUT /employees/:id` permits employees to update only `phone`, `address`, and `avatar`; admins can update profile and account role fields.
+- `DELETE /employees/:id` deactivates the linked login and marks the employee inactive, retaining profiles and historical records. An admin can reactivate an employee by setting their status to `Active`; the last active admin and the acting admin cannot be deactivated.
+- Department create/update accepts `name`, `description`, `manager` (Employee id or `null`), and `isActive`. The selected manager must have the Manager role.
+
+### Attendance
+- `POST /attendance/checkin` and `POST /attendance/checkout` are self-service. Duplicate check-ins, missing check-ins, repeated check-outs, and invalid timestamp order are rejected.
+- `GET /attendance/today` and `GET /attendance/my?month=YYYY-MM` are personal-only.
+- Admins and managers can list date-filtered team records and read `/attendance/overview/today`. Only admins can post a manual attendance record.
+- A normal employee check-in is recorded as `Present`; admins set `Absent`, `Late`, `Half-Day`, or `On Leave` using the manual record endpoint.
+
+### Leave and performance
+- Leave types are `Casual`, `Sick`, and `Earned`; annual entitlement is 10 days for each type. Pending requests reserve available days; approved requests count as used days.
+- `POST /leaves` accepts `leaveType`, `startDate`, `endDate`, and `reason`. Overlapping requests and requests exceeding the available annual balance are rejected.
+- `GET /leaves/balance/my?year=YYYY` returns per-type entitlement, used, and remaining days.
+- `GET /hrm/performance/:employeeId?month=YYYY-MM` returns assigned task and attendance metrics plus feedback. Only admins/managers can add feedback; managers are limited to their assigned departments.
 
 ## Admin (role `admin`)
-`GET /admin/users` → `{ "data": { "users": [ … ] } }` · `GET /admin/stats` → `{ "data": { "users": 5, "projects": 9, "tasks": 41 } }`. Normal users get **403**. Promote with `npm run make-admin -- email`.
+`GET /admin/users` → `{ "data": { "users": [ … ] } }` · `GET /admin/stats` → `{ "data": { "users": 5, "projects": 9, "tasks": 41 } }`. Non-admin users get **403**. Promote with `npm run make-admin -- email`.
 
 ## cURL examples (cookie jar)
 ```bash

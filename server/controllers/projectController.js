@@ -1,20 +1,26 @@
-import mongoose from "mongoose";
 import Project from "../models/Project.js";
 import Task from "../models/Task.js";
 import ApiError from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { logActivity } from "../utils/activity.js";
+import { getTeamUserIds } from "../utils/hrmAccess.js";
 
 export const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+async function getTaskScopeForProjects(user) {
+  if (user.role === "admin") return {};
+  const teamUserIds = user.role === "manager" ? await getTeamUserIds(user) : [user._id];
+  return { $or: [{ owner: user._id }, { assignedTo: { $in: teamUserIds } }] };
+}
+
 // Adds { total, pending, inProgress, completed } to each project in one aggregation (no N+1 queries).
-async function withTaskCounts(projects, ownerId) {
+async function withTaskCounts(projects, taskScope = {}) {
   if (projects.length === 0) return [];
 
   const rows = await Task.aggregate([
     {
       $match: {
-        owner: new mongoose.Types.ObjectId(String(ownerId)),
+        ...taskScope,
         project: { $in: projects.map((project) => project._id) },
       },
     },
@@ -36,50 +42,61 @@ async function withTaskCounts(projects, ownerId) {
   }));
 }
 
-// OWNERSHIP RULE: every query includes { owner: req.user._id }. Another user's id simply "does not exist" (404).
-const ownedProject = async (id, ownerId) => {
-  const project = await Project.findOne({ _id: id, owner: ownerId });
-  if (!project) throw new ApiError(404, "Project not found");
-  return project;
-};
-
 // GET /api/projects?q=&status=
 export const listProjects = asyncHandler(async (req, res) => {
   const { q, status } = req.validatedQuery;
-  const filter = { owner: req.user._id };
+  const taskScope = await getTaskScopeForProjects(req.user);
+  const filter = {};
+  if (req.user.role !== "admin") {
+    const assignedProjectIds = await Task.distinct("project", taskScope);
+    filter.$or = [{ owner: req.user._id }, { _id: { $in: assignedProjectIds } }];
+  }
   if (status) filter.status = status;
   if (q) filter.name = { $regex: escapeRegex(q), $options: "i" };
   const projects = await Project.find(filter).sort({ createdAt: -1 }).lean();
-  res.json({ success: true, data: { projects: await withTaskCounts(projects, req.user._id) } });
+  res.json({ success: true, data: { projects: await withTaskCounts(projects, taskScope) } });
 });
 
 // GET /api/projects/:id
 export const getProject = asyncHandler(async (req, res) => {
-  const project = (await ownedProject(req.params.id, req.user._id)).toObject();
-  const [withCounts] = await withTaskCounts([project], req.user._id);
+  const taskScope = await getTaskScopeForProjects(req.user);
+  let project;
+  if (req.user.role === "admin") {
+    project = await Project.findById(req.params.id).lean();
+  } else {
+    const assignedProjectIds = await Task.distinct("project", taskScope);
+    project = await Project.findOne({
+      _id: req.params.id,
+      $or: [{ owner: req.user._id }, { _id: { $in: assignedProjectIds } }],
+    }).lean();
+  }
+  if (!project) throw new ApiError(404, "Project not found");
+  const [withCounts] = await withTaskCounts([project], taskScope);
   res.json({ success: true, data: { project: withCounts } });
 });
 
-// POST /api/projects
+// POST /api/projects  (admin only)
 export const createProject = asyncHandler(async (req, res) => {
   const project = await Project.create({ ...req.body, owner: req.user._id }); // owner comes from the token, NEVER from the body
   await logActivity(req.user._id, "created", "project", project.name);
   res.status(201).json({ success: true, data: { project } });
 });
 
-// PUT /api/projects/:id
+// PUT /api/projects/:id  (admin only)
 export const updateProject = asyncHandler(async (req, res) => {
-  const project = await ownedProject(req.params.id, req.user._id);
+  const project = await Project.findById(req.params.id);
+  if (!project) throw new ApiError(404, "Project not found");
   project.set(req.body);
   await project.save();
   await logActivity(req.user._id, "updated", "project", project.name);
   res.json({ success: true, data: { project } });
 });
 
-// DELETE /api/projects/:id  (also removes the project's tasks)
+// DELETE /api/projects/:id  (admin only; also removes the project's tasks)
 export const deleteProject = asyncHandler(async (req, res) => {
-  const project = await ownedProject(req.params.id, req.user._id);
-  const { deletedCount } = await Task.deleteMany({ project: project._id, owner: req.user._id });
+  const project = await Project.findById(req.params.id);
+  if (!project) throw new ApiError(404, "Project not found");
+  const { deletedCount } = await Task.deleteMany({ project: project._id });
   await project.deleteOne();
   await logActivity(req.user._id, "deleted", "project", project.name);
   res.json({ success: true, data: { message: "Project deleted", deletedTasks: deletedCount } });

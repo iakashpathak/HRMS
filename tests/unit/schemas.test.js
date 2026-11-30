@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { loginSchema, passwordChangeSchema, projectUpdateSchema, registerSchema, taskCreateSchema, taskQuerySchema, taskUpdateSchema } from "../../server/validators/schemas.js";
+import {
+  attendanceAdminSchema,
+  employeeCreateSchema,
+  employeeReportQuerySchema,
+  leaveCreateSchema,
+  leaveReviewSchema,
+  loginSchema,
+  passwordChangeSchema,
+  performanceFeedbackSchema,
+  projectUpdateSchema,
+  registerSchema,
+  taskCreateSchema,
+  taskQuerySchema,
+  taskUpdateSchema,
+} from "../../server/validators/schemas.js";
 
 const PID = "507f1f77bcf86cd799439011";
 const ok = (schema, data) => schema.safeParse(data);
@@ -34,6 +48,39 @@ describe("task schemas", () => {
   it("applies defaults on create", () => {
     const r = ok(taskCreateSchema, { title: "Do it", project: PID });
     expect(r.data).toMatchObject({ priority: "Medium", status: "Pending", description: "" });
+  });
+
+  describe("HRMS schemas", () => {
+    it("validates employee roles and linked department ids", () => {
+      expect(ok(employeeCreateSchema, { name: "Asha", email: "ASHA@example.com", role: "manager", department: PID }).data).toMatchObject({
+        email: "asha@example.com",
+        role: "manager",
+        department: PID,
+      });
+      expect(ok(employeeCreateSchema, { name: "Asha", email: "asha@example.com", role: "root" }).success).toBe(false);
+    });
+
+    it("requires valid calendar leave dates in ascending order", () => {
+      const leave = ok(leaveCreateSchema, { leaveType: "Casual", startDate: "2026-02-28", endDate: "2026-03-01", reason: "Personal" });
+      expect(leave.success).toBe(true);
+      expect(leave.data.startDate).toBeInstanceOf(Date);
+      expect(ok(leaveCreateSchema, { leaveType: "Casual", startDate: "2026-02-30", endDate: "2026-03-01", reason: "Personal" }).success).toBe(false);
+      expect(ok(leaveCreateSchema, { leaveType: "Casual", startDate: "2026-03-02", endDate: "2026-03-01", reason: "Personal" }).success).toBe(false);
+    });
+
+    it("rejects nested query operators and invalid review decisions", () => {
+      expect(ok(employeeReportQuerySchema, { status: { $ne: "Inactive" } }).success).toBe(false);
+      expect(ok(leaveReviewSchema, { status: "Pending" }).success).toBe(false);
+      expect(ok(leaveReviewSchema, { status: "Approved", reviewNote: "Looks good" }).success).toBe(true);
+    });
+
+    it("validates attendance timestamps, task assignment ids, and feedback periods", () => {
+      expect(ok(attendanceAdminSchema, { employeeId: PID, date: "2026-04-04", status: "Present" }).success).toBe(true);
+      expect(ok(attendanceAdminSchema, { employeeId: "bad", date: "2026-04-04", status: "Present" }).success).toBe(false);
+      expect(ok(taskCreateSchema, { title: "Work", project: PID, assignedTo: PID }).success).toBe(true);
+      expect(ok(performanceFeedbackSchema, { month: "2026-04", feedback: "Great work" }).success).toBe(true);
+      expect(ok(performanceFeedbackSchema, { month: "2026-13", feedback: "Great work" }).success).toBe(false);
+    });
   });
   it("rejects invalid priority, status and project id", () => {
     expect(ok(taskCreateSchema, { title: "x", project: PID, priority: "Urgent" }).success).toBe(false);

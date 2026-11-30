@@ -17,6 +17,15 @@ describe("validateRegister", () => {
 });
 
 describe("Register page", () => {
+  it("allows selecting Employee or Admin role during registration", async () => {
+    renderWithProviders(<Register />, { auth: { register: vi.fn() } });
+    const roleSelect = screen.getByLabelText("Account role");
+    expect(roleSelect).toHaveValue("user");
+    expect(roleSelect).toBeEnabled();
+    await userEvent.selectOptions(roleSelect, "admin");
+    expect(roleSelect).toHaveValue("admin");
+  });
+
   it("blocks submission when passwords differ", async () => {
     const register = vi.fn();
     renderWithProviders(<Register />, { auth: { register } });
@@ -37,7 +46,7 @@ describe("Register page", () => {
     await userEvent.type(screen.getByLabelText("Password"), "Passw0rd123");
     await userEvent.type(screen.getByLabelText("Confirm password"), "Passw0rd123");
     await userEvent.click(screen.getByRole("button", { name: /create account/i }));
-    await waitFor(() => expect(register).toHaveBeenCalledWith({ name: "Asha Verma", email: "asha@example.com", password: "Passw0rd123" }));
+    await waitFor(() => expect(register).toHaveBeenCalledWith({ name: "Asha Verma", email: "asha@example.com", password: "Passw0rd123", role: "user" }));
   });
 
   it("shows inline server field errors (e.g. duplicate email)", async () => {

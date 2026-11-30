@@ -1,4 +1,4 @@
-# Setup Guide – Running Plannix Locally
+# Setup Guide – Running WorkForce HRMS Locally
 
 Follow this top to bottom. Each step says what to expect, so you know it worked.
 
@@ -15,7 +15,6 @@ Follow this top to bottom. Each step says what to expect, so you know it worked.
 ## 2. Unzip and install dependencies
 
 ```bash
-unzip Plannix_FullStack_MiniProject.zip      # or use your file manager
 cd taskflow
 npm run install:all
 ```
@@ -34,10 +33,10 @@ Install MongoDB Community Server (version 4.2+ is required by Mongoose 8; 6.0+ r
 
 ## 4. Environment variables
 
-```bash
-cp .env.example .env        # Windows (cmd): copy .env.example .env
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
-Edit `.env`:
+Keep any existing `.env` unchanged unless you intend to update its values. Edit `.env` only when configuration is missing:
 
 | Variable | Required | Meaning | Example |
 |---|---|---|---|
@@ -54,12 +53,12 @@ Edit `.env`:
 
 > 🔒 `.env` is listed in `.gitignore`. Never commit it, paste it in chat, or screenshot it. If a secret leaks: rotate the Atlas password and generate a new `JWT_SECRET`.
 
-## 5. (Optional) load demo data
+## 5. (Optional) load local demo data
 
 ```bash
 npm run seed
 ```
-Creates `demo@plannix.dev` / `Demo1234` with 3 projects and 7 tasks (including an overdue one). Safe to re-run: it recreates the demo user's data.
+Creates `demo@plannix.dev` / `Demo1234` with sample projects and tasks only if that demo account does not exist. Re-running when it exists makes no changes. **Use only in a local development database; never run it against production.**
 
 ## 6. Start the app
 
@@ -69,11 +68,11 @@ npm run dev
 Expected output (colours aside):
 ```
 [api] MongoDB connected
-[api] Plannix API listening on http://localhost:5000
+[api] WorkForce API listening on http://localhost:5000
 [web]   VITE v5.x  ready in …ms
 [web]   ➜  Local:   http://localhost:5173/
 ```
-Open **http://localhost:5173** and register (or log in with the demo user).
+Open **http://localhost:5173** and register (or log in with the local demo user).
 
 **Quick API check:** open http://localhost:5000/api/health → `{"success":true,"data":{"status":"ok",…}}`, and http://localhost:5000/api/health/db → `"database":"connected"`.
 
@@ -93,13 +92,15 @@ MONGODB_URI_TEST="mongodb+srv://…/taskflow_test?retryWrites=true&w=majority" n
 $env:MONGODB_URI_TEST="mongodb+srv://…/taskflow_test?retryWrites=true&w=majority"; npm test
 ```
 
-## 8. Make yourself an admin (optional)
+## 8. Create the initial admin and employee profiles
 
-Register normally, then:
+Public registration creates an Employee account. Register the account you want to use as admin, then promote it with the existing admin-only script:
 ```bash
 npm run make-admin -- you@example.com
 ```
-Admins can call `GET /api/admin/users` and `GET /api/admin/stats` (there is no admin UI page; use Postman).
+Sign out and back in so the updated role is loaded. In the app, create an Employee profile for the admin and link existing TaskFlow users by their current email addresses. Create departments, set manager accounts to the Manager role, and assign those profiles as department managers.
+
+Admins can create employee accounts from **Employees → Add Employee**. Leave the initial password blank to generate a temporary password; after creation, securely provide the one-time password and employee ID shown on screen. Existing user accounts can be linked by email without changing their login credentials. Deactivating an employee blocks sign-in but retains historical records; an admin can reactivate an employee by restoring Active status.
 
 ## 9. Manual frontend ↔ backend integration (what `npm run dev` automates)
 

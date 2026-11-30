@@ -14,6 +14,7 @@ export const protect = asyncHandler(async (req, _res, next) => {
   const decoded = verifyToken(token); // throws JsonWebTokenError / TokenExpiredError -> 401 in errorHandler
   const user = await User.findById(decoded.id);
   if (!user) throw new ApiError(401, "The account for this session no longer exists.");
+  if (user.isActive === false) throw new ApiError(401, "This account is inactive. Contact an administrator.");
   req.user = user;
   next();
 });

@@ -1,11 +1,12 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 
-export default function Modal({ title, onClose, children, size = "md" }) {
+export default function Modal({ isOpen = true, title, onClose, children, size = "md" }) {
   const titleId = useId();
   const panelRef = useRef(null);
 
   useEffect(() => {
+    if (!isOpen) return undefined;
     const onKey = (e) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
@@ -17,7 +18,9 @@ export default function Modal({ title, onClose, children, size = "md" }) {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [onClose]);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink-950/50 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

@@ -41,6 +41,17 @@ describe("TaskForm", () => {
     expect(screen.getByLabelText("Project")).toHaveValue("p2");
   });
 
+  it("includes the selected employee assignment only for managers", async () => {
+    const employees = [{ _id: "e1", employeeId: "EMP-0001", user: { _id: "u1", name: "Asha" } }];
+    const onSubmit = vi.fn().mockResolvedValue();
+    render(<TaskForm projects={projects} employees={employees} canAssign onSubmit={onSubmit} onCancel={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Title"), "Review plan");
+    await userEvent.selectOptions(screen.getByLabelText("Project"), "p1");
+    await userEvent.selectOptions(screen.getByLabelText("Assign to"), "u1");
+    await userEvent.click(screen.getByRole("button", { name: /create task/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ assignedTo: "u1" })));
+  });
+
   it("shows a server error and re-enables the button", async () => {
     const onSubmit = vi.fn().mockRejectedValue({ response: { data: { message: "Project not found" } } });
     render(<TaskForm projects={projects} defaultProject="p1" onSubmit={onSubmit} onCancel={() => {}} />);

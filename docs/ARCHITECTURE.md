@@ -1,4 +1,4 @@
-# Plannix Architecture
+# WorkForce HRMS Architecture
 
 ## 1. The big picture
 
@@ -20,7 +20,7 @@
 └──────────┬───────────┘
            ▼
 ┌──────────────────────┐
-│ Router               │  /api/auth /api/projects /api/tasks /api/dashboard /api/users /api/admin
+│ Router               │  /api/auth /api/projects /api/tasks /api/dashboard /api/employees /api/attendance /api/leaves /api/departments /api/hrm
 └──────────┬───────────┘
            ▼
 ┌──────────────────────┐
@@ -32,7 +32,7 @@
 └──────────┬───────────┘
            ▼
 ┌──────────────────────┐
-│ Mongoose models      │  User · Project · Task · Activity (schemas, hooks, indexes)
+│ Mongoose models      │  User · Project · Task · Employee · Department · Attendance · Leave · PerformanceFeedback · Activity
 └──────────┬───────────┘
            ▼
 ┌──────────────────────┐
@@ -127,6 +127,8 @@ erDiagram
 * **Indexes:** `User.email` (unique), `owner` on Project/Task/Activity, `{owner,status}` on Task, `{owner,createdAt}` on Activity, TTL on `Activity.createdAt`.
 * **Cascade:** deleting a project deletes its tasks (`projectController.deleteProject`).
 
+WorkForce adds `Employee.user` references to existing User accounts, Department manager references to Employee profiles, and Attendance/Leave references to Employee profiles. Performance feedback references both the employee profile and the authoring User. Task assignment extends the existing Task model with `assignedTo` (User) and an optional Department; login credentials are not duplicated.
+
 ## 5. Authentication & authorization workflow
 
 ```mermaid
@@ -178,7 +180,7 @@ Login flowchart
 
 **Authorization layers**
 1. *Route level* – `protect` (logged in?), `authorize("admin")` (role).
-2. *Data level* – every query includes `owner: req.user._id`. Another user's id returns **404** (not 403), so IDs of other people's data cannot even be probed.
+2. *Data level* – TaskFlow resources remain owner-scoped; employee data is limited to admins, the employee, or the manager assigned to that employee's department. Unauthorized profile IDs return **404**.
 3. *UI level* – `ProtectedRoute` is only a convenience for navigation; **the backend is the real security boundary**.
 
 ## 6. API architecture
@@ -195,12 +197,14 @@ Login flowchart
 main.jsx → BrowserRouter → ToastProvider → AuthProvider → App (routes)
 App routes
  ├─ PublicOnlyRoute  → /login, /register
- └─ ProtectedRoute   → AppLayout (sidebar + topbar) → /dashboard /projects /tasks /profile
+ └─ ProtectedRoute   → AppLayout → HRMS pages and the existing /projects /tasks /profile pages
 pages → services/*.js → services/api.js (single Axios instance)
 ```
 * **State:** local `useState` per page; global auth in Context; toasts in Context.
 * **Services layer:** pages never call Axios directly – one place to change URLs/error handling.
 * **Axios interceptor:** a `401` from any non-auth endpoint clears the user, so `ProtectedRoute` redirects to `/login`.
+
+The existing `User.role` values map to `admin`, `manager`, and `user` (Employee). Frontend role guards only improve navigation; controllers independently enforce role and team access.
 
 ## 8. Deployment architecture (Vercel)
 

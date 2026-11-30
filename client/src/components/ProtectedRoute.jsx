@@ -19,3 +19,11 @@ export function PublicOnlyRoute() {
   if (user) return <Navigate to="/dashboard" replace />;
   return <Outlet />;
 }
+
+export function RoleRoute({ roles }) {
+  const { user, loading } = useAuth();
+  if (loading) return <Spinner label="Checking your permissions" className="min-h-screen" />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!roles.includes(user.role)) return <Navigate to="/dashboard" replace />;
+  return <Outlet />;
+}

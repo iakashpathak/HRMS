@@ -4,11 +4,12 @@ import { getErrorMessage, getFieldErrors, toDateInput } from "../utils/format";
 import ErrorMessage from "./ErrorMessage";
 import FormField from "./FormField";
 
-export default function TaskForm({ initial, projects, defaultProject = "", onSubmit, onCancel }) {
+export default function TaskForm({ initial, projects, employees = [], canAssign = false, defaultProject = "", onSubmit, onCancel }) {
   const [values, setValues] = useState({
     title: initial?.title || "",
     description: initial?.description || "",
     project: initial?.project?._id || initial?.project || defaultProject || "",
+    assignedTo: initial?.assignedTo?._id || initial?.assignedTo || "",
     priority: initial?.priority || "Medium",
     status: initial?.status || "Pending",
     dueDate: toDateInput(initial?.dueDate),
@@ -30,7 +31,15 @@ export default function TaskForm({ initial, projects, defaultProject = "", onSub
     setSaving(true);
     setServerError("");
     try {
-      await onSubmit({ ...values, title: values.title.trim(), description: values.description.trim(), dueDate: values.dueDate || null });
+      const payload = {
+        ...values,
+        title: values.title.trim(),
+        description: values.description.trim(),
+        dueDate: values.dueDate || null,
+      };
+      if (canAssign) payload.assignedTo = values.assignedTo || null;
+      else delete payload.assignedTo;
+      await onSubmit(payload);
     } catch (err) {
       setErrors(getFieldErrors(err));
       setServerError(getErrorMessage(err));
@@ -47,6 +56,9 @@ export default function TaskForm({ initial, projects, defaultProject = "", onSub
         {(p) => (
           <select {...p} value={values.project} onChange={set("project")}>
             <option value="">Select a project…</option>
+            {initial?.project?.name && !projects.some((project) => project._id === initial.project._id) && (
+              <option value={initial.project._id}>{initial.project.name}</option>
+            )}
             {projects.map((pr) => (
               <option key={pr._id} value={pr._id}>
                 {pr.name}
@@ -55,6 +67,18 @@ export default function TaskForm({ initial, projects, defaultProject = "", onSub
           </select>
         )}
       </FormField>
+      {canAssign && (
+        <FormField label="Assign to">
+          {(p) => (
+            <select {...p} value={values.assignedTo} onChange={set("assignedTo")}>
+              <option value="">Unassigned</option>
+              {employees.map((employee) => (
+                <option key={employee._id} value={employee.user?._id}>{employee.user?.name} · {employee.employeeId}</option>
+              ))}
+            </select>
+          )}
+        </FormField>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField label="Priority">
           {(p) => (

@@ -9,6 +9,7 @@ import ProjectForm from "../components/ProjectForm";
 import { ProjectStatusBadge } from "../components/Badges";
 import { ProgressBar } from "../components/ProgressBar";
 import Spinner from "../components/Spinner";
+import useAuth from "../hooks/useAuth";
 import useDebounce from "../hooks/useDebounce";
 import useToast from "../hooks/useToast";
 import { createProject, deleteProject, getProjects, updateProject } from "../services/projectService";
@@ -17,6 +18,8 @@ import { getErrorMessage } from "../utils/format";
 
 export default function Projects() {
   const toast = useToast();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -72,11 +75,13 @@ export default function Projects() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold sm:text-3xl">Projects</h1>
-          <p className="mt-1 text-ink-500">Group related tasks and track how far along each one is.</p>
+          <p className="mt-1 text-ink-500">{isAdmin ? "Group related tasks and track how far along each one is." : "Projects with tasks assigned to you."}</p>
         </div>
-        <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={() => setModal({ type: "form" })}>
-          <Plus className="h-4 w-4" aria-hidden="true" /> New project
-        </button>
+        {isAdmin && (
+          <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={() => setModal({ type: "form" })}>
+            <Plus className="h-4 w-4" aria-hidden="true" /> New project
+          </button>
+        )}
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -98,10 +103,10 @@ export default function Projects() {
       {!loading && !error && projects.length === 0 && (
         <EmptyState
           icon={FolderKanban}
-          title={filtering ? "No projects match your filters" : "No projects yet"}
-          description={filtering ? "Try a different search term or status." : "Projects keep your tasks organised. Create your first one to get started."}
+          title={filtering ? "No projects match your filters" : isAdmin ? "No projects yet" : "No projects assigned yet"}
+          description={filtering ? "Try a different search term or status." : isAdmin ? "Projects keep your tasks organised. Create your first one to get started." : "Projects appear here once an admin assigns tasks to you."}
           action={
-            !filtering && (
+            !filtering && isAdmin && (
               <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={() => setModal({ type: "form" })}>
                 <Plus className="h-4 w-4" aria-hidden="true" /> Create project
               </button>
@@ -134,14 +139,16 @@ export default function Projects() {
                   <Link to={`/tasks?project=${p._id}`} className="text-sm font-semibold text-brand-600 hover:underline">
                     View tasks
                   </Link>
-                  <div className="-mr-2 flex">
-                    <button type="button" className="icon-btn" aria-label={`Edit ${p.name}`} onClick={() => setModal({ type: "form", project: p })}>
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button type="button" className="icon-btn hover:text-danger" aria-label={`Delete ${p.name}`} onClick={() => setModal({ type: "delete", project: p })}>
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
+                  {isAdmin && (
+                    <div className="-mr-2 flex">
+                      <button type="button" className="icon-btn" aria-label={`Edit ${p.name}`} onClick={() => setModal({ type: "form", project: p })}>
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button type="button" className="icon-btn hover:text-danger" aria-label={`Delete ${p.name}`} onClick={() => setModal({ type: "delete", project: p })}>
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </li>
             );

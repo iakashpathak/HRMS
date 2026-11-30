@@ -1,48 +1,53 @@
-# Project Progress
+# WorkForce HRMS Project Progress
 
-_Last updated at packaging time._
+## Current status
 
-## Current status: **feature-complete and locally verified; awaiting your accounts for deployment**
+The existing TaskFlow project has been extended with HRMS modules on the existing React/Vite, Express, and MongoDB/Mongoose stack. Task, project, and account functionality remains in place. Local unit/UI tests, frontend build, JavaScript syntax checks, and an API health check passed in this session.
 
-| Category | Status |
+The backend integration suite could not be verified because no local MongoDB was listening on `127.0.0.1:27017`. Atlas connectivity, Vercel deployment, real-user role workflows, and browser visual QA have not been tested here. See [TESTING.md](TESTING.md) and [../IMPLEMENTATION_GUIDE.md](../IMPLEMENTATION_GUIDE.md).
+
+## Implemented modules
+
+- Employee directory, profile linking to existing user accounts, generated IDs, search/filter/pagination, and profile authorization.
+- Attendance check-in/check-out, history, status administration, and manager team scope.
+- Leave requests, review workflow, history, and annual entitlement/balance tracking.
+- Departments, manager assignment, employee counts, and manager-scoped reads.
+- Existing TaskFlow tasks extended with assignee/department references and employee status-only updates.
+- Monthly performance summaries and manager/admin feedback.
+- Admin workforce dashboard, scoped reports, and CSV downloads.
+- Role-based backend authorization for admin, manager, and employee accounts.
+- Public registration is Employee-only; Admin privileges require the trusted admin promotion script.
+- Admin employee creation can generate a temporary login password, shown only once with the employee ID.
+- Deactivating an employee disables their account and retains historic records; authorized reactivation is supported.
+- Employee leave forms render and submit correctly; shared field rendering and toast API usage were fixed.
+- Updated docs, tests, and an optional seed that does not alter an existing demo account.
+
+## Verification run
+
+| Check | Result |
 |---|---|
-| ✅ Implemented and tested | Auth (register/login/logout/me), bcrypt hashing, JWT HTTP-only cookies, validation, centralized errors, projects CRUD (+cascade), tasks CRUD (+search/filter/sort/pagination), dashboard, profile/password, activity log, admin role routes, ownership enforcement, React UI (all pages), route guards, toasts, responsive layout |
-| ✅ Tests executed & passing | 101 backend (34 unit + 67 integration, MongoDB 8.0), 41 frontend, 22-check end-to-end smoke ×3 modes, production build |
-| ✅ Verified locally | `api/index.js` handler in production mode: Secure/HttpOnly cookie, security headers, full flow |
-| ⏳ Implemented, awaiting credentials | MongoDB Atlas connection, GitHub push, Vercel deployment (steps in DEPLOYMENT.md) |
-| ⏳ Configured, not executable here | `vercel.json` rewrites (verify after first deploy) |
-| ❌ Not done | Live deployment; verification on real HTTPS; real-browser visual QA; admin UI page; email-based password reset; refresh tokens; shared-store rate limiting |
+| Backend unit tests | 38 passed |
+| Frontend tests | 50 passed |
+| Frontend production build | Passed (1,682 modules transformed) |
+| Backend/test JavaScript syntax | Passed |
+| Local API startup and `/api/health` | Passed |
+| Backend integration tests | Blocked: MongoDB connection refused at `127.0.0.1:27017`; 77 tests skipped across six failed suites during setup |
+| Atlas/Vercel/live browser checks | Not performed |
 
-## Completed work (build order)
-1. Architecture + project setup (repo, `.gitignore`, `.env.example`, `vercel.json`)
-2. Backend: models, validators, middleware, controllers, routes, error handling
-3. MongoDB integration (cached connection, health endpoints, seed script)
-4. Authentication & authorization
-5. Backend tests (unit + integration) → fixed a test-counting mistake
-6. Frontend: services, context, components, pages, layouts
-7. Frontend tests → found and fixed a logout bug
-8. Integration: Vite proxy, smoke script, production-mode handler check
-9. Documentation set, Postman collection, VS Code debug config
-10. ZIP packaging and verification
+The build install reported 8 audit findings (5 moderate, 1 high, 2 critical). No dependency versions were force-updated.
 
-## Local git history (sandbox)
-See `docs/GIT_LOG.txt`. The `.git` folder is **not** in the ZIP – run the `git init` sequence in DEPLOYMENT.md to start your own history.
+## Data and deployment notes
 
-## Known issues / limitations
-1. **bcryptjs instead of native bcrypt** (same algorithm; chosen for serverless reliability).
-2. Rate limiter is per serverless instance (best-effort).
-3. `sort=due` places tasks **without** due dates first (MongoDB ascending-null behaviour); the UI shows "No due date". Easy improvement: aggregate with a null-last weight like the priority sort.
-4. No password reset / email verification; JWT is not revocable before expiry (logout only clears the browser cookie).
-5. No CSRF token; relies on `SameSite=Lax` + JSON content type. Fine for same-origin; add a CSRF token if you ever go cross-site.
-6. Task titles/descriptions are rendered as text by React (XSS-safe by default); no rich text.
-7. Activity entries disappear after 90 days (TTL index) by design.
-8. Atlas `0.0.0.0/0` required for Vercel unless using static IPs (security trade-off documented).
-9. UI not visually inspected in a real browser during the build.
+- The MongoDB database remains `taskflow`; existing User and Task records are retained and credentials are not copied into Employee documents.
+- Existing user accounts need an Employee profile linked by email before employee-specific features are available. No bulk profile migration was run.
+- No `.env` file was modified. Do not direct integration tests at production; the integration test setup clears records from modeled collections in its configured test database.
+- The existing Vercel configuration is retained. Production environment variables, Atlas access, repository push, and deployment still require the account owner.
+- Leave entitlements are currently 10 calendar days per category (Casual, Sick, Earned) per year.
 
-## Next steps for you
-1. `npm run install:all`, create `.env`, run `npm run dev`, click through the manual checklist in TESTING.md.
-2. Create Atlas cluster → set `MONGODB_URI` → `npm run seed`.
-3. Git init + push to GitHub (Part D).
-4. Import into Vercel, add env vars, deploy (Part F).
-5. Run `BASE_URL=https://… node scripts/smoke-test.mjs`; update this file with the results.
-6. Stretch goals: admin page, pagination UI for projects, drag-and-drop board, file attachments, password reset, E2E tests with Playwright.
+## Remaining verification and owner actions
+
+1. Start a disposable MongoDB test database and run `npm run test:api`; do not use production.
+2. Verify existing user accounts have the intended Employee profiles and department assignments.
+3. Configure the existing Vercel environment with the actual Atlas URI and production-only JWT secret.
+4. Deploy through the existing GitHub/Vercel connection and verify `/api/health`, `/api/health/db`, authentication, and one workflow per HRMS module.
+5. Perform responsive browser/manual permission testing using the checklist in [../IMPLEMENTATION_GUIDE.md](../IMPLEMENTATION_GUIDE.md).

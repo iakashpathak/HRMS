@@ -7,14 +7,15 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 // GET /api/dashboard
 export const getDashboard = asyncHandler(async (req, res) => {
   const owner = new mongoose.Types.ObjectId(String(req.user._id));
+  const taskScope = { $or: [{ owner }, { assignedTo: owner }] };
   const now = new Date();
 
   const [totalProjects, byStatus, overdue, recentActivities, upcoming] = await Promise.all([
     Project.countDocuments({ owner }),
-    Task.aggregate([{ $match: { owner } }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
-    Task.countDocuments({ owner, status: { $ne: "Completed" }, dueDate: { $lt: now, $ne: null } }),
+    Task.aggregate([{ $match: taskScope }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
+    Task.countDocuments({ ...taskScope, status: { $ne: "Completed" }, dueDate: { $lt: now, $ne: null } }),
     Activity.find({ owner }).sort({ createdAt: -1 }).limit(8).lean(),
-    Task.find({ owner, status: { $ne: "Completed" }, dueDate: { $ne: null } })
+    Task.find({ ...taskScope, status: { $ne: "Completed" }, dueDate: { $ne: null } })
       .sort({ dueDate: 1 })
       .limit(5)
       .populate({ path: "project", select: "name" })

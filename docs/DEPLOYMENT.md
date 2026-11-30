@@ -1,6 +1,6 @@
 # Deployment Guide (GitHub → MongoDB Atlas → Vercel)
 
-> **Status:** configuration is ready and the serverless entry point was tested locally in production mode. A *live* deployment has **not** been performed – it requires your GitHub, Atlas and Vercel accounts. Follow the steps below; each has a verification.
+> **Status:** the existing Vercel configuration is retained. The frontend build and local API health endpoint passed, but the Vercel production entry point and live deployment have not been reverified after the HRMS changes. Atlas connectivity and live deployment require your accounts.
 
 ## Overview
 ```
@@ -17,30 +17,30 @@ git status                                                       # .env must not
 ```
 
 ## 1. GitHub
-Detailed commands with explanations: [MANUAL_CONNECTION_GUIDE.md → Part D](MANUAL_CONNECTION_GUIDE.md#part-d--git--github). Short form:
-```bash
-git init
-git add .
-git commit -m "Initial project setup"
-git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/taskflow.git
-git push -u origin main
+This is an existing project/repository. Do **not** run `git init`, replace its remote, or create a separate repository for this upgrade.
+```powershell
+git status --short
+git branch --show-current
+git remote -v
+git add -A
+git status --short
+git commit -m "Upgrade TaskFlow with WorkForce HRMS"
+git push
 ```
-Create the (empty) repository on github.com first. Verify: files visible on GitHub, **no `.env`, no `node_modules`**.
-Recommended: protect `main` (Settings → Branches) and work via branches + pull requests.
+Review the staged status before committing; ensure `.env` and credentials are not staged. Push the existing branch/remote and use the repository's normal pull-request process. If there is no upstream, inspect the remote and branch before following Git's suggested `--set-upstream` command.
 
 ## 2. MongoDB Atlas
 Full steps: [MANUAL_CONNECTION_GUIDE.md → Part B](MANUAL_CONNECTION_GUIDE.md#part-b--express--mongodb-atlas). Checklist:
 - [ ] M0 cluster created
 - [ ] Database user (strong generated password saved in a password manager)
-- [ ] Network Access: `0.0.0.0/0` for Vercel (functions have no fixed IP); your own IP for local work
+- [ ] Network Access allows the intended API host and your local development IP. Vercel egress/network options vary by plan; select an Atlas access rule appropriate to the deployment.
 - [ ] Connection string with database name `/taskflow`
 
-> Security note on `0.0.0.0/0`: it removes the IP allow-list as a layer of defence, so the long random password (and never committing it) is what protects the database. Use a user restricted to the `taskflow` database, and rotate the password if exposed.
+WorkForce continues using the existing `taskflow` database. Do not drop or rename it. Mongoose creates the HRMS collections and indexes as the new features are first used; no manual collection migration or deletion of existing TaskFlow records is required. Existing User and Task documents remain the source of login accounts and tasks.
 
 ## 3. Vercel
-1. Sign in at vercel.com with GitHub → **Add New → Project** → import the existing `taskflow` repository.
-2. Framework Preset **Other**, Root Directory `./`. Leave build/output blank (taken from `vercel.json`).
+1. Keep the existing Vercel project and its Git connection. If re-importing is necessary, select the existing `taskflow` repository.
+2. Framework Preset **Other**, Root Directory set to the folder containing `vercel.json` and the root `package.json` (normally `./`). Leave build/output blank (taken from `vercel.json`).
 3. Add environment variables (below) → **Deploy**.
 4. Open the URL → verify (section 5).
 

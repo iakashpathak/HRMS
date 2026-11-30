@@ -13,7 +13,10 @@ const userSchema = new mongoose.Schema(
       match: [/^\S+@\S+\.\S+$/, "Please provide a valid email"],
     },
     password: { type: String, required: true, minlength: 8, select: false }, // select:false => never returned by default
-    role: { type: String, enum: ["user", "admin"], default: "user" },
+    role: { type: String, enum: ["user", "admin", "manager"], default: "user" },
+    isActive: { type: Boolean, default: true },
+    // HRMS: employees have a linked Employee profile; this is set when an Employee doc is created for this user
+    employeeProfile: { type: mongoose.Schema.Types.ObjectId, ref: "Employee", default: null },
   },
   { timestamps: true }
 );
