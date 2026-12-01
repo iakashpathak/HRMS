@@ -20,7 +20,14 @@ const ASSIGNEE_POPULATE = { path: "assignedTo", select: "name email" };
 async function getTaskScope(user) {
   if (user.role === "admin") return {};
   const teamUserIds = user.role === "manager" ? await getTeamUserIds(user) : [user._id];
-  return { $or: [{ owner: user._id }, { assignedTo: { $in: teamUserIds } }] };
+  const assignedProjectIds = await Project.distinct("_id", { assignedEmployees: user._id });
+  return {
+    $or: [
+      { owner: user._id },
+      { assignedTo: { $in: teamUserIds } },
+      { project: { $in: assignedProjectIds } },
+    ],
+  };
 }
 
 async function validateAssignee(user, assignedTo) {
@@ -130,6 +137,9 @@ export const updateTask = asyncHandler(async (req, res) => {
   if (!task) throw new ApiError(404, "Task not found");
   if (req.user.role !== "admin" && Object.keys(req.body).some((key) => key !== "status")) {
     throw new ApiError(403, "Only admins can edit task details or reassign tasks. You can only update task status.");
+  }
+  if (req.user.role === "user" && req.body.status !== undefined && String(task.assignedTo) !== String(req.user._id)) {
+    throw new ApiError(403, "You can only update the status of tasks assigned to you.");
   }
   if (req.user.role === "user" && (req.body.assignedTo !== undefined || req.body.department !== undefined)) {
     throw new ApiError(403, "Only admins and managers can assign tasks or associate departments.");

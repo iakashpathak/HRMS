@@ -41,9 +41,9 @@ export default function Login() {
   return (
     <AuthLayout
       title="Welcome back"
-      subtitle="Log in with the credentials provided by your Admin."
+      subtitle="Sign in with your organization account to access your workforce workspace."
       mobileBrandHeader
-      footer={<span className="text-ink-500">Accounts are created and managed by your organization&apos;s Admin.</span>}
+      footer={<span className="text-ink-500">Need access? Contact your WorkForce administrator.</span>}
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <ErrorMessage message={serverError} />

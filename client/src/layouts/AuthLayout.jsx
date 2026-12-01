@@ -1,4 +1,4 @@
-import { CheckCircle2, FolderKanban, ListChecks } from "lucide-react";
+import { CalendarCheck, FolderKanban, Users } from "lucide-react";
 import { Logo } from "./AppLayout";
 
 export default function AuthLayout({ title, subtitle, children, footer, mobileBrandHeader = false }) {
@@ -15,20 +15,20 @@ export default function AuthLayout({ title, subtitle, children, footer, mobileBr
         <div className="relative z-10 my-14 max-w-xl">
           <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-brand-100">
             <span className="h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />
-            A clearer way to work
+            Workforce operations, made clearer
           </p>
           <h2 className="max-w-lg text-4xl font-bold leading-[1.12] text-white xl:text-5xl">
-            Bring your projects into focus.
+            Put your people and work in sync.
           </h2>
           <p className="mt-5 max-w-md text-base leading-7 text-ink-300">
-            Organize the work, keep priorities visible, and know what needs your attention next.
+            One connected workspace for employee operations and the teams, projects, and work they deliver.
           </p>
 
           <ul className="mt-9 max-w-lg space-y-3">
             {[
-              { icon: FolderKanban, title: "Projects with purpose", description: "Keep related tasks together." },
-              { icon: ListChecks, title: "Clear next steps", description: "Track priorities, status, and due dates." },
-              { icon: CheckCircle2, title: "Progress at a glance", description: "See what is moving and what is done." },
+              { icon: Users, title: "People and teams", description: "Keep employee profiles, departments, and roles organized." },
+              { icon: CalendarCheck, title: "Attendance and time off", description: "Track attendance and review leave in one place." },
+              { icon: FolderKanban, title: "Projects with ownership", description: "Assign work clearly and follow progress across your team." },
             ].map(({ icon: Icon, title, description }) => (
               <li key={title} className="flex items-center gap-4 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-500/15 text-brand-100">
@@ -43,7 +43,7 @@ export default function AuthLayout({ title, subtitle, children, footer, mobileBr
           </ul>
         </div>
 
-        <p className="relative z-10 text-xs font-medium tracking-wide text-ink-400">Projects <span className="px-1.5 text-brand-500">·</span> Tasks <span className="px-1.5 text-brand-500">·</span> Progress</p>
+        <p className="relative z-10 text-xs font-medium tracking-wide text-ink-400">People <span className="px-1.5 text-brand-500">·</span> Attendance <span className="px-1.5 text-brand-500">·</span> Projects <span className="px-1.5 text-brand-500">·</span> Progress</p>
       </aside>
 
       <main

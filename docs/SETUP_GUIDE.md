@@ -48,6 +48,9 @@ Keep any existing `.env` unchanged unless you intend to update its values. Edit 
 | `CLIENT_URL` | – | Only if the frontend is on a *different* origin than the API (adds CORS). Leave empty normally | – |
 | `BCRYPT_ROUNDS` | – | bcrypt cost (default `10`) | `10` |
 | `MONGODB_URI_TEST` | for tests | A database whose name contains `test` (**gets wiped**) | `mongodb://127.0.0.1:27017/taskflow_test` |
+| `SEED_DEMO_NAME` | optional | Display name for the local demo account | `Demo User` |
+| `SEED_DEMO_EMAIL` | optional | Email for the local demo account | – |
+| `SEED_DEMO_PASSWORD` | optional | Password for the local demo account; use a unique throwaway value | – |
 
 `client/.env.example` has `VITE_API_URL` – leave it **empty**: the app then calls `/api` on its own origin (Vite proxy in dev, Vercel rewrite in production).
 
@@ -58,7 +61,7 @@ Keep any existing `.env` unchanged unless you intend to update its values. Edit 
 ```bash
 npm run seed
 ```
-Creates `demo@plannix.dev` / `Demo1234` with sample projects and tasks only if that demo account does not exist. Re-running when it exists makes no changes. **Use only in a local development database; never run it against production.**
+Requires `SEED_DEMO_EMAIL` and `SEED_DEMO_PASSWORD` in your ignored local `.env`. Creates sample projects and tasks only if that account does not exist; re-running when it exists makes no changes. **Use only in a local development database; never run it against production.**
 
 ## 6. Start the app
 
@@ -72,7 +75,7 @@ Expected output (colours aside):
 [web]   VITE v5.x  ready in …ms
 [web]   ➜  Local:   http://localhost:5173/
 ```
-Open **http://localhost:5173** and register (or log in with the local demo user).
+Open **http://localhost:5173** and sign in with your organization account (or the locally configured demo account if you ran the seed script).
 
 **Quick API check:** open http://localhost:5000/api/health → `{"success":true,"data":{"status":"ok",…}}`, and http://localhost:5000/api/health/db → `"database":"connected"`.
 

@@ -1,4 +1,4 @@
-// Usage: npm run seed   -> creates demo records only when the demo account does not exist.
+// Usage: set SEED_DEMO_EMAIL and SEED_DEMO_PASSWORD in .env, then run npm run seed.
 import "dotenv/config";
 import { connectDB, disconnectDB } from "../config/db.js";
 import Activity from "../models/Activity.js";
@@ -6,13 +6,22 @@ import Project from "../models/Project.js";
 import Task from "../models/Task.js";
 import User from "../models/User.js";
 
-const DEMO = { name: "Demo Student", email: "demo@plannix.dev", password: "Demo1234" };
+const DEMO = {
+  name: process.env.SEED_DEMO_NAME?.trim() || "Demo User",
+  email: process.env.SEED_DEMO_EMAIL?.trim().toLowerCase(),
+  password: process.env.SEED_DEMO_PASSWORD,
+};
 const day = (n) => new Date(Date.now() + n * 86400000);
+
+if (!DEMO.email || !DEMO.password) {
+  console.error("Set SEED_DEMO_EMAIL and SEED_DEMO_PASSWORD in the ignored .env before running the seed script.");
+  process.exit(1);
+}
 
 await connectDB();
 const existing = await User.findOne({ email: DEMO.email });
 if (existing) {
-  console.log("The demo account already exists; no data was changed.");
+  console.log("The configured demo account already exists; no data was changed.");
 } else {
   const user = await User.create(DEMO);
   const owner = user._id;
@@ -36,6 +45,6 @@ if (existing) {
     await Task.create({ owner, project, title, description, priority, status, dueDate: day(due) });
   }
   await Activity.create({ owner, action: "created", entityType: "project", entityName: "Semester Project" });
-  console.log(`Created demo user -> ${DEMO.email} / ${DEMO.password}`);
+  console.log("Created demo account and sample data.");
 }
 await disconnectDB();

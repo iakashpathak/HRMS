@@ -9,7 +9,7 @@ WorkForce HRMS extends the existing TaskFlow application into an employee, atten
 - **Departments:** Department records, manager assignment, and employee counts.
 - **Attendance:** Employee check-in/out, daily/monthly history, manager team overview, and duplicate-check-in protection.
 - **Leave:** Casual, Sick, and Earned leave requests, team-scoped approvals, history, and annual balances (10 days per category).
-- **Tasks and projects:** Existing TaskFlow features remain; admins/managers can assign tasks to active employees, who can update their own assigned task status.
+- **Tasks and projects:** Admins can assign projects to multiple active employees and tasks to individual active employees, who can update their own assigned task status.
 - **Performance and reports:** Monthly task/attendance summaries, manager feedback, dashboard trends, and CSV exports.
 - **Deployment:** Existing Express/Vercel serverless API and Vite frontend configuration.
 
@@ -40,7 +40,7 @@ Copy `.env.example` to `.env` only if you do not already have a configured `.env
 Copy-Item .env.example .env
 ```
 
-Set `MONGODB_URI`, `JWT_SECRET`, and `NODE_ENV=development` in `.env`. Use the existing `taskflow` database name in the MongoDB URI. Never commit or share `.env`.
+Set `MONGODB_URI`, `JWT_SECRET`, and `NODE_ENV=development` in `.env`. Use the existing `taskflow` database name in the MongoDB URI. The optional `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` values bootstrap an admin account on its first login; `.env` and `.env.*` are ignored by Git, so never commit or share them.
 
 ### Start
 
@@ -52,9 +52,9 @@ Open `http://localhost:5173`; the API listens on `http://localhost:5000`.
 
 ### First admin and employee setup
 
-1. Register your account in the app.
-2. Promote that account using `npm run make-admin -- your-email@example.com`.
-3. Sign back in, then create an Employee profile for the admin and link existing TaskFlow user accounts by their existing email addresses.
+1. Set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the ignored local `.env`, then sign in once with those credentials. If the email does not exist yet, the first login creates the admin account.
+2. For an existing account, promote it with `npm run make-admin -- your-email@example.com`.
+3. Sign in as an admin, then create employee profiles and link existing accounts by email. The admin's own employee profile is created automatically when opened.
 4. Create departments, set a user’s role to Manager, and assign that employee as a department manager.
 
 No login credentials are duplicated in the Employee collection.

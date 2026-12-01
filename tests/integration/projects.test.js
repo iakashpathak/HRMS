@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { app, createProject, createTask, loginAgent, Project, request, Task, useTestDb } from "../helpers.js";
+import { app, createProject, createTask, Employee, loginAgent, Project, request, Task, useTestDb } from "../helpers.js";
 
 useTestDb();
 
@@ -69,6 +69,43 @@ describe("Project CRUD", () => {
 
     expect((await agent.delete(`/api/projects/${p._id}`)).status).toBe(200);
     expect((await agent.get(`/api/projects/${p._id}`)).status).toBe(404);
+  });
+
+  it("lets admins assign projects to active employees and exposes assigned projects to them", async () => {
+    const { agent: admin } = await loginAgent({ role: "admin" });
+    const { agent: member, user } = await loginAgent({ name: "Project Member" });
+    await Employee.create({ user: user._id });
+
+    const created = await admin.post("/api/projects").send({
+      name: "Shared project",
+      assignedEmployees: [user._id],
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.data.project.assignedEmployees).toMatchObject([{ _id: user._id, name: "Project Member" }]);
+    expect((await member.get("/api/projects")).body.data.projects.map((project) => project._id)).toContain(created.body.data.project._id);
+    const task = await admin.post("/api/tasks").send({ title: "Shared work", project: created.body.data.project._id });
+    expect((await member.get("/api/tasks")).body.data.tasks.map((item) => item._id)).toContain(task.body.data.task._id);
+    expect((await member.put(`/api/tasks/${task.body.data.task._id}`).send({ status: "In Progress" })).status).toBe(403);
+
+    await Employee.updateOne({ user: user._id }, { status: "Inactive" });
+    const renamed = await admin.put(`/api/projects/${created.body.data.project._id}`).send({ name: "Shared project renamed", assignedEmployees: [user._id] });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.data.project.assignedEmployees).toMatchObject([{ _id: user._id, name: "Project Member" }]);
+
+    const updated = await admin.put(`/api/projects/${created.body.data.project._id}`).send({ assignedEmployees: [] });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.project.assignedEmployees).toEqual([]);
+    expect((await member.get("/api/projects")).body.data.projects).toHaveLength(0);
+  });
+
+  it("rejects assigning a project to users without an active employee profile", async () => {
+    const { agent: admin } = await loginAgent({ role: "admin" });
+    const { user } = await loginAgent({ name: "Inactive member" });
+    await Employee.create({ user: user._id, status: "Inactive" });
+
+    const res = await admin.post("/api/projects").send({ name: "Restricted project", assignedEmployees: [user._id] });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/active employees/i);
   });
 
   it("deleting a project also deletes its tasks", async () => {

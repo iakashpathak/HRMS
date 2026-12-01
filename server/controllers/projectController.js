@@ -1,5 +1,6 @@
 import Project from "../models/Project.js";
 import Task from "../models/Task.js";
+import Employee from "../models/Employee.js";
 import ApiError from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { logActivity } from "../utils/activity.js";
@@ -7,10 +8,29 @@ import { getTeamUserIds } from "../utils/hrmAccess.js";
 
 export const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+async function validateAssignedEmployees(userIds = [], previouslyAssigned = []) {
+  const uniqueIds = [...new Set(userIds.map(String))];
+  if (uniqueIds.length === 0) return [];
+
+  const employees = await Employee.find({ user: { $in: uniqueIds }, status: "Active" }).select("user").lean();
+  const validIds = new Set([...employees.map((employee) => String(employee.user)), ...previouslyAssigned.map(String)]);
+  if (uniqueIds.some((id) => !validIds.has(id))) {
+    throw new ApiError(400, "Projects can only be assigned to active employees.");
+  }
+  return uniqueIds;
+}
+
 async function getTaskScopeForProjects(user) {
   if (user.role === "admin") return {};
   const teamUserIds = user.role === "manager" ? await getTeamUserIds(user) : [user._id];
   return { $or: [{ owner: user._id }, { assignedTo: { $in: teamUserIds } }] };
+}
+
+function getProjectTaskScope(taskScope, projects, user) {
+  if (user.role === "admin" || projects.length === 0) return taskScope;
+  return {
+    $or: [...taskScope.$or, { project: { $in: projects.map((project) => project._id) } }],
+  };
 }
 
 // Adds { total, pending, inProgress, completed } to each project in one aggregation (no N+1 queries).
@@ -49,12 +69,12 @@ export const listProjects = asyncHandler(async (req, res) => {
   const filter = {};
   if (req.user.role !== "admin") {
     const assignedProjectIds = await Task.distinct("project", taskScope);
-    filter.$or = [{ owner: req.user._id }, { _id: { $in: assignedProjectIds } }];
+    filter.$or = [{ owner: req.user._id }, { assignedEmployees: req.user._id }, { _id: { $in: assignedProjectIds } }];
   }
   if (status) filter.status = status;
   if (q) filter.name = { $regex: escapeRegex(q), $options: "i" };
-  const projects = await Project.find(filter).sort({ createdAt: -1 }).lean();
-  res.json({ success: true, data: { projects: await withTaskCounts(projects, taskScope) } });
+  const projects = await Project.find(filter).sort({ createdAt: -1 }).populate("assignedEmployees", "name").lean();
+  res.json({ success: true, data: { projects: await withTaskCounts(projects, getProjectTaskScope(taskScope, projects, req.user)) } });
 });
 
 // GET /api/projects/:id
@@ -67,17 +87,22 @@ export const getProject = asyncHandler(async (req, res) => {
     const assignedProjectIds = await Task.distinct("project", taskScope);
     project = await Project.findOne({
       _id: req.params.id,
-      $or: [{ owner: req.user._id }, { _id: { $in: assignedProjectIds } }],
-    }).lean();
+      $or: [{ owner: req.user._id }, { assignedEmployees: req.user._id }, { _id: { $in: assignedProjectIds } }],
+    }).populate("assignedEmployees", "name").lean();
   }
   if (!project) throw new ApiError(404, "Project not found");
-  const [withCounts] = await withTaskCounts([project], taskScope);
+  if (req.user.role === "admin") {
+    project = await Project.populate(project, { path: "assignedEmployees", select: "name" });
+  }
+  const [withCounts] = await withTaskCounts([project], getProjectTaskScope(taskScope, [project], req.user));
   res.json({ success: true, data: { project: withCounts } });
 });
 
 // POST /api/projects  (admin only)
 export const createProject = asyncHandler(async (req, res) => {
-  const project = await Project.create({ ...req.body, owner: req.user._id }); // owner comes from the token, NEVER from the body
+  const assignedEmployees = await validateAssignedEmployees(req.body.assignedEmployees);
+  const project = await Project.create({ ...req.body, assignedEmployees, owner: req.user._id }); // owner comes from the token, NEVER from the body
+  await project.populate("assignedEmployees", "name");
   await logActivity(req.user._id, "created", "project", project.name);
   res.status(201).json({ success: true, data: { project } });
 });
@@ -86,8 +111,12 @@ export const createProject = asyncHandler(async (req, res) => {
 export const updateProject = asyncHandler(async (req, res) => {
   const project = await Project.findById(req.params.id);
   if (!project) throw new ApiError(404, "Project not found");
+  if (req.body.assignedEmployees !== undefined) {
+    req.body.assignedEmployees = await validateAssignedEmployees(req.body.assignedEmployees, project.assignedEmployees);
+  }
   project.set(req.body);
   await project.save();
+  await project.populate("assignedEmployees", "name");
   await logActivity(req.user._id, "updated", "project", project.name);
   res.json({ success: true, data: { project } });
 });

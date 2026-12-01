@@ -139,7 +139,7 @@ Employee list access is role-scoped: admins see all employees, managers see thei
 
 ## cURL examples (cookie jar)
 ```bash
-curl -c jar.txt -H "Content-Type: application/json" -d '{"email":"demo@plannix.dev","password":"Demo1234"}' http://localhost:5000/api/auth/login
+curl -c jar.txt -H "Content-Type: application/json" -d '{"email":"YOUR_EMAIL","password":"YOUR_PASSWORD"}' http://localhost:5000/api/auth/login
 curl -b jar.txt http://localhost:5000/api/projects
 curl -b jar.txt -H "Content-Type: application/json" -d '{"name":"My project"}' http://localhost:5000/api/projects
 ```

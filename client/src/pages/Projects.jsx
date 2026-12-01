@@ -1,5 +1,5 @@
-import { FolderKanban, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { FolderKanban, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ConfirmDialog from "../components/ConfirmDialog";
 import EmptyState from "../components/EmptyState";
@@ -12,6 +12,7 @@ import Spinner from "../components/Spinner";
 import useAuth from "../hooks/useAuth";
 import useDebounce from "../hooks/useDebounce";
 import useToast from "../hooks/useToast";
+import { listEmployees } from "../services/employeeService";
 import { createProject, deleteProject, getProjects, updateProject } from "../services/projectService";
 import { PROJECT_STATUSES } from "../utils/constants";
 import { getErrorMessage } from "../utils/format";
@@ -26,7 +27,31 @@ export default function Projects() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [modal, setModal] = useState(null); // { type: "form", project? } | { type: "delete", project }
+  const [employees, setEmployees] = useState([]);
+  const [employeesLoaded, setEmployeesLoaded] = useState(false);
+  const [employeesLoading, setEmployeesLoading] = useState(false);
+  const [employeeError, setEmployeeError] = useState("");
+  const employeeRequest = useRef(null);
   const q = useDebounce(search);
+
+  const openForm = async (project = null) => {
+    setModal({ type: "form", project });
+    if (!isAdmin || employeesLoaded || employeeRequest.current) return;
+
+    setEmployeesLoading(true);
+    setEmployeeError("");
+    employeeRequest.current = listEmployees({ limit: 100 })
+      .then((data) => {
+        setEmployees(data.employees);
+        setEmployeesLoaded(true);
+      })
+      .catch((err) => setEmployeeError(getErrorMessage(err)))
+      .finally(() => {
+        employeeRequest.current = null;
+        setEmployeesLoading(false);
+      });
+    await employeeRequest.current;
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -75,10 +100,10 @@ export default function Projects() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold sm:text-3xl">Projects</h1>
-          <p className="mt-1 text-ink-500">{isAdmin ? "Group related tasks and track how far along each one is." : "Projects with tasks assigned to you."}</p>
+          <p className="mt-1 text-ink-500">{isAdmin ? "Group related tasks and track how far along each one is." : "Projects assigned to you and work shared with your team."}</p>
         </div>
         {isAdmin && (
-          <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={() => setModal({ type: "form" })}>
+          <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={() => openForm()}>
             <Plus className="h-4 w-4" aria-hidden="true" /> New project
           </button>
         )}
@@ -104,10 +129,10 @@ export default function Projects() {
         <EmptyState
           icon={FolderKanban}
           title={filtering ? "No projects match your filters" : isAdmin ? "No projects yet" : "No projects assigned yet"}
-          description={filtering ? "Try a different search term or status." : isAdmin ? "Projects keep your tasks organised. Create your first one to get started." : "Projects appear here once an admin assigns tasks to you."}
+          description={filtering ? "Try a different search term or status." : isAdmin ? "Projects keep your tasks organised. Create your first one to get started." : "Projects appear here once an admin assigns a project or a task to you."}
           action={
             !filtering && isAdmin && (
-              <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={() => setModal({ type: "form" })}>
+              <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={() => openForm()}>
                 <Plus className="h-4 w-4" aria-hidden="true" /> Create project
               </button>
             )
@@ -135,13 +160,23 @@ export default function Projects() {
                   </div>
                   <ProgressBar value={total ? (completed / total) * 100 : 0} label={`${p.name} progress`} />
                 </div>
+                {isAdmin && (
+                  <div className="mt-4 flex items-center gap-2 text-sm text-ink-500" aria-label="Assigned project members">
+                    <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {p.assignedEmployees?.length
+                        ? p.assignedEmployees.map((employee) => employee.name).join(", ")
+                        : "No members assigned"}
+                    </span>
+                  </div>
+                )}
                 <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
                   <Link to={`/tasks?project=${p._id}`} className="text-sm font-semibold text-brand-600 hover:underline">
                     View tasks
                   </Link>
                   {isAdmin && (
                     <div className="-mr-2 flex">
-                      <button type="button" className="icon-btn" aria-label={`Edit ${p.name}`} onClick={() => setModal({ type: "form", project: p })}>
+                      <button type="button" className="icon-btn" aria-label={`Edit ${p.name}`} onClick={() => openForm(p)}>
                         <Pencil className="h-4 w-4" />
                       </button>
                       <button type="button" className="icon-btn hover:text-danger" aria-label={`Delete ${p.name}`} onClick={() => setModal({ type: "delete", project: p })}>
@@ -158,7 +193,14 @@ export default function Projects() {
 
       {modal?.type === "form" && (
         <Modal title={modal.project ? "Edit project" : "New project"} onClose={() => setModal(null)}>
-          <ProjectForm initial={modal.project} onSubmit={handleSave} onCancel={() => setModal(null)} />
+          <ProjectForm
+            initial={modal.project}
+            employees={employees}
+            employeesLoading={employeesLoading}
+            employeeError={employeeError}
+            onSubmit={handleSave}
+            onCancel={() => setModal(null)}
+          />
         </Modal>
       )}
       {modal?.type === "delete" && (

@@ -13,6 +13,13 @@ const ui = (
 );
 
 describe("Login page", () => {
+  it("introduces WorkForce people operations on the sign-in page", () => {
+    renderWithProviders(ui, { route: "/login" });
+    expect(screen.getByRole("heading", { name: "Put your people and work in sync." })).toBeInTheDocument();
+    expect(screen.getByText("Attendance and time off")).toBeInTheDocument();
+    expect(screen.getByText("Projects with ownership")).toBeInTheDocument();
+  });
+
   it("shows validation errors and does not call the API when the form is empty", async () => {
     const login = vi.fn();
     renderWithProviders(ui, { route: "/login", auth: { login } });

@@ -4,13 +4,26 @@ import { getErrorMessage, getFieldErrors } from "../utils/format";
 import ErrorMessage from "./ErrorMessage";
 import FormField from "./FormField";
 
-export default function ProjectForm({ initial, onSubmit, onCancel }) {
-  const [values, setValues] = useState({ name: initial?.name || "", description: initial?.description || "", status: initial?.status || "Active" });
+export default function ProjectForm({ initial, employees = [], employeesLoading = false, employeeError = "", onSubmit, onCancel }) {
+  const [values, setValues] = useState({
+    name: initial?.name || "",
+    description: initial?.description || "",
+    status: initial?.status || "Active",
+    assignedEmployees: (initial?.assignedEmployees || []).map((employee) => (typeof employee === "string" ? employee : employee._id)),
+  });
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
 
   const set = (key) => (e) => setValues((v) => ({ ...v, [key]: e.target.value }));
+  const toggleEmployee = (userId) => {
+    setValues((current) => ({
+      ...current,
+      assignedEmployees: current.assignedEmployees.includes(userId)
+        ? current.assignedEmployees.filter((id) => id !== userId)
+        : [...current.assignedEmployees, userId],
+    }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -44,6 +57,39 @@ export default function ProjectForm({ initial, onSubmit, onCancel }) {
           </select>
         )}
       </FormField>
+      <fieldset className="space-y-2">
+        <legend className="label">Project members</legend>
+        {employeeError && <ErrorMessage message={employeeError} />}
+        {employeesLoading ? (
+          <p className="text-sm text-ink-500">Loading active employees…</p>
+        ) : employees.length === 0 ? (
+          <p className="text-sm text-ink-500">Create active employee profiles before assigning project members.</p>
+        ) : (
+          <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-line p-2">
+            {employees.map((employee) => {
+              const userId = employee.user?._id;
+              if (!userId) return null;
+              const isAssigned = values.assignedEmployees.includes(userId);
+              const isInactive = employee.status !== "Active";
+              return (
+                <label key={employee._id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-paper">
+                  <input
+                    type="checkbox"
+                    checked={isAssigned}
+                    disabled={isInactive && !isAssigned}
+                    onChange={() => toggleEmployee(userId)}
+                    className="h-4 w-4 rounded border-line text-brand-600 focus:ring-brand-500"
+                  />
+                  <span className="min-w-0 flex-1 truncate font-medium">{employee.user.name}</span>
+                  <span className={`shrink-0 text-xs ${isInactive ? "text-danger" : "text-ink-500"}`}>
+                    {isInactive ? "Inactive" : employee.employeeId}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </fieldset>
       <div className="flex justify-end gap-2 pt-2">
         <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={saving}>
           Cancel

@@ -4,7 +4,7 @@ import { getErrorMessage, getFieldErrors, toDateInput } from "../utils/format";
 import ErrorMessage from "./ErrorMessage";
 import FormField from "./FormField";
 
-export default function TaskForm({ initial, projects, employees = [], canAssign = false, defaultProject = "", onSubmit, onCancel }) {
+export default function TaskForm({ initial, projects, employees = [], employeesLoading = false, employeeError = "", canAssign = false, defaultProject = "", onSubmit, onCancel }) {
   const [values, setValues] = useState({
     title: initial?.title || "",
     description: initial?.description || "",
@@ -71,7 +71,7 @@ export default function TaskForm({ initial, projects, employees = [], canAssign 
         <FormField label="Assign to">
           {(p) => (
             <select {...p} value={values.assignedTo} onChange={set("assignedTo")}>
-              <option value="">Unassigned</option>
+              <option value="">{employeesLoading ? "Loading employees…" : "Unassigned"}</option>
               {employees.map((employee) => (
                 <option key={employee._id} value={employee.user?._id}>{employee.user?.name} · {employee.employeeId}</option>
               ))}
@@ -79,6 +79,7 @@ export default function TaskForm({ initial, projects, employees = [], canAssign 
           )}
         </FormField>
       )}
+      {canAssign && employeeError && <ErrorMessage message={employeeError} />}
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField label="Priority">
           {(p) => (

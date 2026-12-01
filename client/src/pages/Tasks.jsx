@@ -1,5 +1,5 @@
 import { CalendarClock, ListChecks, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import ConfirmDialog from "../components/ConfirmDialog";
 import EmptyState from "../components/EmptyState";
@@ -31,6 +31,10 @@ export default function Tasks() {
 
   const [projects, setProjects] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [employeesLoaded, setEmployeesLoaded] = useState(false);
+  const [employeesLoading, setEmployeesLoading] = useState(false);
+  const [employeeError, setEmployeeError] = useState("");
+  const employeeRequest = useRef(null);
   const [tasks, setTasks] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
@@ -48,9 +52,24 @@ export default function Tasks() {
       .then(setProjects)
       .catch((err) => setError(getErrorMessage(err)));
   }, []);
-  useEffect(() => {
-    if (canAssign) listEmployees({ limit: 100 }).then((data) => setEmployees(data.employees)).catch((err) => setError(getErrorMessage(err)));
-  }, [canAssign]);
+  const openTaskForm = async (task = null) => {
+    setModal({ type: "form", task });
+    if (!canAssign || employeesLoaded || employeeRequest.current) return;
+
+    setEmployeesLoading(true);
+    setEmployeeError("");
+    employeeRequest.current = listEmployees({ limit: 100, status: "Active" })
+      .then((data) => {
+        setEmployees(data.employees);
+        setEmployeesLoaded(true);
+      })
+      .catch((err) => setEmployeeError(getErrorMessage(err)))
+      .finally(() => {
+        employeeRequest.current = null;
+        setEmployeesLoading(false);
+      });
+    await employeeRequest.current;
+  };
 
   // Any filter change returns to page 1.
   useEffect(() => setPage(1), [q, status, priority, sort, projectFilter]);
@@ -133,7 +152,7 @@ export default function Tasks() {
           <p className="mt-1 text-ink-500">{pagination.total} task{pagination.total === 1 ? "" : "s"}{filtering ? " match your filters" : " in total"}.</p>
         </div>
         {isAdmin && (
-          <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={() => setModal({ type: "form" })} disabled={noProjects} title={noProjects ? "Create a project first" : undefined}>
+          <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={() => openTaskForm()} disabled={noProjects} title={noProjects ? "Create a project first" : undefined}>
             <Plus className="h-4 w-4" aria-hidden="true" /> New task
           </button>
         )}
@@ -187,7 +206,7 @@ export default function Tasks() {
                 Go to projects
               </Link>
             ) : (
-              <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={() => setModal({ type: "form" })}>
+              <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={() => openTaskForm()}>
                 <Plus className="h-4 w-4" aria-hidden="true" /> Create task
               </button>
             ))
@@ -221,6 +240,7 @@ export default function Tasks() {
                   aria-label={`Status of ${t.title}`}
                   value={t.status}
                   onChange={(e) => quickStatus(t, e.target.value)}
+                  disabled={user?.role === "user" && String(t.assignedTo?._id || t.assignedTo) !== String(user._id)}
                   className={`w-full rounded-lg border border-line bg-white px-2 py-1.5 text-sm font-semibold ${STATUS_TONE[t.status]}`}
                 >
                   {TASK_STATUSES.map((s) => (
@@ -234,7 +254,7 @@ export default function Tasks() {
                 </p>
                 {canManageTask(t) && (
                   <div className="-mr-2 flex md:justify-end">
-                    <button type="button" className="icon-btn" aria-label={`Edit ${t.title}`} onClick={() => setModal({ type: "form", task: t })}>
+                    <button type="button" className="icon-btn" aria-label={`Edit ${t.title}`} onClick={() => openTaskForm(t)}>
                       <Pencil className="h-4 w-4" />
                     </button>
                     <button type="button" className="icon-btn hover:text-danger" aria-label={`Delete ${t.title}`} onClick={() => setModal({ type: "delete", task: t })}>
@@ -264,7 +284,17 @@ export default function Tasks() {
 
       {modal?.type === "form" && (
         <Modal title={modal.task ? "Edit task" : "New task"} onClose={() => setModal(null)}>
-          <TaskForm initial={modal.task} projects={projects} employees={employees} canAssign={canAssign} defaultProject={projectFilter} onSubmit={handleSave} onCancel={() => setModal(null)} />
+          <TaskForm
+            initial={modal.task}
+            projects={projects}
+            employees={employees}
+            employeesLoading={employeesLoading}
+            employeeError={employeeError}
+            canAssign={canAssign}
+            defaultProject={projectFilter}
+            onSubmit={handleSave}
+            onCancel={() => setModal(null)}
+          />
         </Modal>
       )}
       {modal?.type === "delete" && (
